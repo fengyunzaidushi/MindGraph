@@ -115,6 +115,7 @@ interface GraphState {
   selectedNodeId: string | null;
   activeParentId: string | null;
   lastImportedGraph: MindGraphFile | null;
+  fileHandle: FileSystemFileHandle | null;
   setName: (name: string) => void;
   addNode: (type: NodeType, position: { x: number; y: number }) => MindNode;
   updateNode: (id: string, patch: Partial<MindNode>) => void;
@@ -130,6 +131,7 @@ interface GraphState {
   importGraph: (file: MindGraphFile) => void;
   reimportGraph: () => boolean;
   exportGraph: () => MindGraphFile;
+  setFileHandle: (handle: FileSystemFileHandle | null) => void;
 }
 
 function loadLastImport(): MindGraphFile | null {
@@ -188,6 +190,7 @@ export const useGraphStore = create<GraphState>((set, get) => ({
   ...initial,
   selectedNodeId: null,
   activeParentId: null,
+  fileHandle: null,
   setName: (name) => set((s) => {
     const next = { ...s, name };
     persist(next);
@@ -306,7 +309,7 @@ export const useGraphStore = create<GraphState>((set, get) => ({
     return next;
   }),
   clear: () => set(() => {
-    const next = { name: "Untitled MindGraph", nodes: [], links: [], selectedNodeId: null, activeParentId: null };
+    const next = { name: "Untitled MindGraph", nodes: [], links: [], selectedNodeId: null, activeParentId: null, fileHandle: null };
     persist(next);
     return next;
   }),
@@ -338,6 +341,7 @@ export const useGraphStore = create<GraphState>((set, get) => ({
       graph: { nodes: s.nodes, links: s.links },
     };
   },
+  setFileHandle: (handle) => set({ fileHandle: handle }),
 }));
 
 export const NODE_STATUS_LABEL: Record<NodeStatus, string> = {
