@@ -301,7 +301,32 @@ source.position.x < target.position.x
 - 子图内部连线只能连接同一个 `parentId` 下的节点。
 - 不要创建跨越父图和子图内部的连线。
 
-示例：
+### 8.1 子图必须包含显式 Input / Output Pin 节点
+
+参照 UE5 PCG 的 subgraph 编辑体验：双击进入子图后，第一眼应该看到与外层端口一一对应的 **Input 节点列**和 **Output 节点列**，所有内部模块通过连线显式从 Input 节点取数据、把结果送到 Output 节点。
+
+**禁止**让内部模块"悬空"——即内部节点的 input 端口没有上游连入、或最终输出没有汇入对应输出 Pin 节点。
+
+每个 subgraph 必须满足：
+
+- 对外层 subgraph 的**每一个** input 端口，在子图内部创建一个对应的"输入 Pin 节点"。
+- 对外层 subgraph 的**每一个** output 端口，在子图内部创建一个对应的"输出 Pin 节点"。
+- 内部模块原本要使用某个外部输入时，从对应的输入 Pin 节点连线过来，而不是悬空。
+- 内部最终结果模块的输出必须连到对应的输出 Pin 节点。
+
+Pin 节点规范：
+
+| 字段 | 输入 Pin | 输出 Pin |
+| --- | --- | --- |
+| `type` | `interface` | `interface` |
+| `id` 前缀 | `sg_in_xxx` | `sg_out_xxx` |
+| `title` | `Input · <PortName>` | `Output · <PortName>` |
+| `parentId` | 必须指向所属 subgraph | 必须指向所属 subgraph |
+| `inputs` | `[]` | 单一端口，与外层 output 端口完全一致 |
+| `outputs` | 单一端口，与外层 input 端口完全一致 | `[]` |
+| 布局 | 子图最左列（x 最小） | 子图最右列（x 最大） |
+
+示例（外层 subgraph 有 `context` 输入和 `result` 输出）：
 
 ```json
 {
@@ -309,30 +334,44 @@ source.position.x < target.position.x
   "type": "subgraph",
   "title": "数据管线结构",
   "position": { "x": 460, "y": 120 },
-  "purpose": "展开内部数据处理步骤",
-  "status": "planned",
   "inputs": [{ "id": "context", "name": "Context", "type": "unknown" }],
-  "outputs": [{ "id": "structure", "name": "Structure", "type": "graph" }],
+  "outputs": [{ "id": "result", "name": "Result", "type": "graph" }],
   "fileScope": { "allow": [], "deny": [] },
   "metadata": {}
 }
 ```
 
-子节点：
+子图内部对应的 Pin 节点：
 
 ```json
 {
-  "id": "parse_input",
-  "type": "task",
-  "title": "解析输入",
+  "id": "sg_in_context",
+  "type": "interface",
+  "title": "Input · Context",
   "parentId": "data_pipeline",
   "position": { "x": 120, "y": 120 },
-  "inputs": [{ "id": "context", "name": "Context", "type": "unknown" }],
-  "outputs": [{ "id": "result", "name": "Result", "type": "unknown" }],
+  "inputs": [],
+  "outputs": [{ "id": "context", "name": "Context", "type": "unknown" }],
   "fileScope": { "allow": [], "deny": [] },
   "metadata": {}
 }
 ```
+
+```json
+{
+  "id": "sg_out_result",
+  "type": "interface",
+  "title": "Output · Result",
+  "parentId": "data_pipeline",
+  "position": { "x": 1140, "y": 120 },
+  "inputs": [{ "id": "result", "name": "Result", "type": "graph" }],
+  "outputs": [],
+  "fileScope": { "allow": [], "deny": [] },
+  "metadata": {}
+}
+```
+
+中间模块（普通 module/task）的 input 应该通过 link 从 `sg_in_context` 接过来，最终输出 link 到 `sg_out_result`。
 
 ## 9. FileScope
 
