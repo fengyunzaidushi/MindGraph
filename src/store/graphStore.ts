@@ -1,5 +1,5 @@
 ﻿import { create } from "zustand";
-import { LEGACY_NODE_TYPE_MAP, NODE_TYPES, type DataPort, type DataPortType, type FileScope, type LegacyNodeType, type MindEdge, type MindGraphFile, type MindNode, type NodeStatus, type NodeType } from "../types";
+import { DATA_PORT_TYPES, LEGACY_NODE_TYPE_MAP, NODE_TYPES, type DataPort, type DataPortType, type FileScope, type LegacyNodeType, type MindEdge, type MindGraphFile, type MindNode, type NodeStatus, type NodeType } from "../types";
 
 const STORAGE_KEY = "mindgraph.graph.v1";
 const LAST_IMPORT_KEY = "mindgraph.lastImport.v1";
@@ -26,43 +26,46 @@ function migrateType(raw: unknown): NodeType {
 
 const defaultPortsByType: Record<NodeType, { inputs: DataPort[]; outputs: DataPort[] }> = {
   subgraph: {
-    inputs: [{ id: "context", name: "Context", type: "unknown" }],
+    inputs: [{ id: "context", name: "Context", type: "state" }],
     outputs: [{ id: "structure", name: "Structure", type: "graph" }],
   },
   module: {
-    inputs: [{ id: "input", name: "Input", type: "unknown" }],
-    outputs: [{ id: "output", name: "Output", type: "unknown" }],
+    inputs: [{ id: "input", name: "Input", type: "request" }],
+    outputs: [{ id: "output", name: "Output", type: "response" }],
   },
   data: {
-    inputs: [{ id: "source", name: "Source", type: "unknown" }],
-    outputs: [{ id: "data", name: "Data", type: "asset" }],
+    inputs: [{ id: "source", name: "Source", type: "record" }],
+    outputs: [{ id: "data", name: "Data", type: "record" }],
   },
   interface: {
-    inputs: [{ id: "request", name: "Request", type: "unknown" }],
-    outputs: [{ id: "response", name: "Response", type: "unknown" }],
+    inputs: [{ id: "request", name: "Request", type: "request" }],
+    outputs: [{ id: "response", name: "Response", type: "response" }],
   },
   external: {
-    inputs: [{ id: "context", name: "Context", type: "unknown" }],
-    outputs: [{ id: "asset", name: "Asset", type: "asset" }],
+    inputs: [{ id: "request", name: "Request", type: "request" }],
+    outputs: [{ id: "response", name: "Response", type: "response" }],
   },
   task: {
-    inputs: [{ id: "context", name: "Context", type: "unknown" }],
-    outputs: [{ id: "result", name: "Result", type: "unknown" }],
+    inputs: [{ id: "context", name: "Context", type: "state" }],
+    outputs: [{ id: "result", name: "Result", type: "response" }],
   },
   analysis: {
-    inputs: [{ id: "project", name: "Project", type: "unknown" }],
-    outputs: [{ id: "analysis", name: "Analysis", type: "unknown" }],
+    inputs: [{ id: "project", name: "Project", type: "asset" }],
+    outputs: [{ id: "analysis", name: "Analysis", type: "debug" }],
   },
   agent: {
-    inputs: [{ id: "context", name: "Context", type: "unknown" }],
-    outputs: [{ id: "result", name: "Result", type: "unknown" }],
+    inputs: [{ id: "context", name: "Context", type: "state" }],
+    outputs: [{ id: "result", name: "Result", type: "response" }],
   },
 };
 
-function isPortType(value: unknown): value is DataPortType {
-  return typeof value === "string" && [
-    "spline", "point", "polygon", "bounds", "graph", "debug", "asset", "unknown",
-  ].includes(value);
+function normalizePortType(value: unknown): DataPortType {
+  if (DATA_PORT_TYPES.includes(value as DataPortType)) return value as DataPortType;
+  if (value === "point") return "record";
+  if (value === "spline") return "event";
+  if (value === "polygon") return "record";
+  if (value === "bounds") return "config";
+  return "unknown";
 }
 
 function normalizePorts(value: unknown, fallback: DataPort[]): DataPort[] {
@@ -83,7 +86,7 @@ function normalizePorts(value: unknown, fallback: DataPort[]): DataPort[] {
         ? candidate.id.trim()
         : name.toLowerCase().replace(/\s+/g, "_"),
       name,
-      type: isPortType(candidate.type) ? candidate.type : "unknown",
+      type: normalizePortType(candidate.type),
     }];
   });
   return ports.length ? ports : fallback;

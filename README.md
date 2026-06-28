@@ -27,7 +27,7 @@ n8n、Dify、Make 这类工具的核心是**跑节点**，因此必须有后端�
 ### 2. 强类型节点，引导你想清楚
 8 种节点类型不是装饰：`module`（要写的模块）/ `data`（数据）/ `interface`（API）/ `external`（外部资源）/ `task`（要做的事）/ `analysis`（分析产物）/ `agent`（AI 角色）/ `subgraph`（嵌套子图）。**选什么类型，就是在回答"这块到底是什么"**——比起在文档里随手写一段，节点类型逼你做出有意义的区分。
 
-端口同样有类型（`graph` / `asset` / `point` / `spline` / ...），颜色一致才好连，**避免随手乱接产生没意义的连线**。
+端口同样有类型（`request` / `response` / `event` / `state` / `record` / ...），颜色一致才好连，**避免随手乱接产生没意义的连线**。
 
 ### 3. 子图：让大项目不再变成一张乱麻
 真实项目动辄几十个模块，平铺在一张图里必然成灾。MindGraph 把 `subgraph` 节点做成可双击进入的容器：**外层看架构，内层看实现**。每一层都干净，每一层都能独立喂给 AI 做规划。
@@ -60,7 +60,7 @@ React + React Flow + Zustand + Vite，没有别的。`npm install` 几秒钟，`
 ## 功能一览
 
 - **节点类型**：`subgraph` / `module` / `data` / `interface` / `external` / `task` / `analysis` / `agent`，每种自带默认端口与配色。
-- **端口数据类型**：`spline` / `point` / `polygon` / `bounds` / `graph` / `debug` / `asset` / `unknown`，按颜色区分。
+- **端口数据类型**：`request` / `response` / `event` / `state` / `record` / `config` / `text` / `stream` / `error` / `graph` / `asset` / `debug` / `unknown`，按颜色区分。
 - **节点状态**：`planned` / `in_progress` / `blocked` / `done` / `cancelled`，在 Inspector 切换。
 - **Inspector 面板**：编辑标题、类型、目的、状态、备注、端口列表、FileScope（allow / deny）。
 - **Project Explorer**：拓扑顺序节点树并标记环引用；FileScope、Agent 节点分页查看。
@@ -140,8 +140,8 @@ Windows 用户可以直接双击 [start.bat](start.bat)：脚本会自动检测 
         "position": { "x": 120, "y": 120 },
         "purpose": "拆解需求",
         "status": "planned",
-        "inputs":  [{ "id": "context", "name": "Context", "type": "unknown" }],
-        "outputs": [{ "id": "result",  "name": "Result",  "type": "unknown" }],
+        "inputs":  [{ "id": "context", "name": "Context", "type": "state" }],
+        "outputs": [{ "id": "result",  "name": "Result",  "type": "response" }],
         "fileScope": { "allow": [], "deny": [] },
         "metadata": {}
       }
@@ -162,6 +162,8 @@ Windows 用户可以直接双击 [start.bat](start.bat)：脚本会自动检测 
 | `graph.links[]` | `MindEdge[]` | 连线列表，包含 `source` / `target` 与可选 `sourceHandle` / `targetHandle` |
 
 历史导入数据中的旧节点类型（`workflow_graph` / `prompt` / `code` / `api` 等）会自动迁移到当前 8 种类型，映射规则见 [src/types.ts:35](src/types.ts#L35)。
+
+历史导入数据中的旧端口类型（`point` / `spline` / `polygon` / `bounds`）也会在导入时迁移到新的软件系统数据流类型。
 
 ## 图布局规范
 

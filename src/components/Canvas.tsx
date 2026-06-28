@@ -38,14 +38,19 @@ const statusText: Record<string, string> = {
 };
 
 const portColor: Record<DataPortType, string> = {
-  spline: "#22d3ee",
-  point: "#22c55e",
-  polygon: "#f59e0b",
-  bounds: "#a78bfa",
-  graph: "#60a5fa",
-  debug: "#f472b6",
+  request: "#38bdf8",
+  response: "#22c55e",
+  event: "#f59e0b",
+  state: "#a78bfa",
+  record: "#60a5fa",
+  config: "#f472b6",
+  text: "#eab308",
+  stream: "#14b8a6",
+  error: "#ef4444",
+  graph: "#818cf8",
   asset: "#e879f9",
-  unknown: "#94a3b8",
+  debug: "#94a3b8",
+  unknown: "#64748b",
 };
 
 interface NodeData extends Record<string, unknown> {

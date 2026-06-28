@@ -1,6 +1,6 @@
 ---
 name: mindgraph-json
-description: 生成 MindGraph 可导入的任务图 JSON（version 0.1.0 schema）。当用户在 MindGraph 项目中要求"生成 MindGraph JSON"、规划任务图、设计节点流程图、产出可导入的图文件，或描述需要把任务/工作流转成节点连线结构时触发。MindGraph 是纯前端节点图编辑器，不需要后端调用，产出 JSON 后用户通过顶部 Import 按钮导入。
+description: 生成 MindGraph 可导入的任务图/架构图 JSON（version 0.1.0 schema）。当用户在 MindGraph 项目中要求"生成 MindGraph JSON"、规划任务图、设计节点流程图、产出可导入的图文件，或描述需要把任务/模块/API/数据流转成节点连线结构时触发。使用当前软件系统端口类型 request/response/event/state/record/config/text/stream/error/graph/asset/debug/unknown，不要再生成旧的 point/spline/polygon/bounds 端口类型。MindGraph 是纯前端节点图编辑器，不需要后端调用，产出 JSON 后用户通过顶部 Import 按钮导入。
 ---
 
 # MindGraph JSON 生成指南
@@ -48,10 +48,10 @@ MindGraph 是纯前端节点图编辑器。你不需要调用后端，也不需�
   "notes": "可选备注",
   "parentId": "optional_parent_subgraph_id",
   "inputs": [
-    { "id": "context", "name": "Context", "type": "unknown" }
+    { "id": "context", "name": "Context", "type": "state" }
   ],
   "outputs": [
-    { "id": "result", "name": "Result", "type": "unknown" }
+    { "id": "result", "name": "Result", "type": "response" }
   ],
   "fileScope": {
     "allow": [],
@@ -166,7 +166,7 @@ MindGraph 支持多输入、多输出端口。
 {
   "id": "context",
   "name": "Context",
-  "type": "unknown"
+  "type": "state"
 }
 ```
 
@@ -175,45 +175,67 @@ MindGraph 支持多输入、多输出端口。
 `type` 只能使用：
 
 ```text
-spline
-point
-polygon
-bounds
+request
+response
+event
+state
+record
+config
+text
+stream
+error
 graph
-debug
 asset
+debug
 unknown
 ```
 
 推荐用法：
 
-- `unknown`：通用上下文、任务结果。
-- `graph`：图、结构、流程。
-- `asset`：资源、文件、素材。
+- `request`：主动调用输入、HTTP body、命令参数、函数调用参数。
+- `response`：接口或模块返回值、查询结果、DTO。
+- `event`：浏览器事件、领域事件、pub/sub 通知。
+- `state`：React state、任务状态、状态机快照、缓存状态。
+- `record`：数据库行、ORM entity、持久化领域记录集合。
+- `config`：模型配置、prompt 配置、feature flags、运行参数。
+- `text`：正文、摘要、prompt text、AI 输出等自然语言内容。
+- `stream`：SSE、token stream、chunked response 等增量输出。
+- `error`：异常、issues、skipped、failed reason。
+- `graph`：MindGraph 文件、子图结构、流程结构。
+- `asset`：资源、文件、图片、静态素材、上传物。
 - `debug`：日志、诊断信息。
-- `point` / `spline` / `polygon` / `bounds`：偏几何、地图、游戏资产管线时使用。
+- `unknown`：暂时无法判断的草稿端口。新图里尽量少用。
+
+> 旧端口类型（`point`、`spline`、`polygon`、`bounds`）在当前 MindGraph 导入时会做兼容迁移，但**不要在新生成的 JSON 里使用它们**。
 
 ### 5.2 默认端口建议
 
 普通任务：
 
 ```json
-"inputs": [{ "id": "context", "name": "Context", "type": "unknown" }],
-"outputs": [{ "id": "result", "name": "Result", "type": "unknown" }]
+"inputs": [{ "id": "context", "name": "Context", "type": "state" }],
+"outputs": [{ "id": "result", "name": "Result", "type": "response" }]
 ```
 
 结构图：
 
 ```json
-"inputs": [{ "id": "context", "name": "Context", "type": "unknown" }],
+"inputs": [{ "id": "context", "name": "Context", "type": "state" }],
 "outputs": [{ "id": "structure", "name": "Structure", "type": "graph" }]
 ```
 
-资源节点：
+数据节点：
 
 ```json
-"inputs": [{ "id": "context", "name": "Context", "type": "unknown" }],
-"outputs": [{ "id": "asset", "name": "Asset", "type": "asset" }]
+"inputs": [{ "id": "source", "name": "Source", "type": "record" }],
+"outputs": [{ "id": "data", "name": "Data", "type": "record" }]
+```
+
+接口节点：
+
+```json
+"inputs": [{ "id": "request", "name": "Request", "type": "request" }],
+"outputs": [{ "id": "response", "name": "Response", "type": "response" }]
 ```
 
 ## 6. 连线格式
@@ -334,7 +356,7 @@ Pin 节点规范：
   "type": "subgraph",
   "title": "数据管线结构",
   "position": { "x": 460, "y": 120 },
-  "inputs": [{ "id": "context", "name": "Context", "type": "unknown" }],
+  "inputs": [{ "id": "context", "name": "Context", "type": "state" }],
   "outputs": [{ "id": "result", "name": "Result", "type": "graph" }],
   "fileScope": { "allow": [], "deny": [] },
   "metadata": {}
@@ -351,7 +373,7 @@ Pin 节点规范：
   "parentId": "data_pipeline",
   "position": { "x": 120, "y": 120 },
   "inputs": [],
-  "outputs": [{ "id": "context", "name": "Context", "type": "unknown" }],
+  "outputs": [{ "id": "context", "name": "Context", "type": "state" }],
   "fileScope": { "allow": [], "deny": [] },
   "metadata": {}
 }
@@ -423,8 +445,8 @@ Pin 节点规范：
         "purpose": "梳理当前项目结构、技术栈和可复用模块。",
         "status": "planned",
         "notes": "",
-        "inputs": [{ "id": "project", "name": "Project", "type": "unknown" }],
-        "outputs": [{ "id": "scan", "name": "Scan", "type": "unknown" }],
+        "inputs": [{ "id": "project", "name": "Project", "type": "asset" }],
+        "outputs": [{ "id": "scan", "name": "Scan", "type": "debug" }],
         "fileScope": { "allow": [], "deny": [] },
         "metadata": {}
       },
@@ -436,8 +458,8 @@ Pin 节点规范：
         "purpose": "定义创建节点、更新节点、创建连线和批量 patch 的 JSON 协议。",
         "status": "planned",
         "notes": "",
-        "inputs": [{ "id": "context", "name": "Context", "type": "unknown" }],
-        "outputs": [{ "id": "result", "name": "Result", "type": "unknown" }],
+        "inputs": [{ "id": "context", "name": "Context", "type": "debug" }],
+        "outputs": [{ "id": "request_spec", "name": "RequestSpec", "type": "request" }],
         "fileScope": { "allow": ["docs/**", "src/**"], "deny": ["node_modules/**"] },
         "metadata": {}
       },
@@ -449,7 +471,7 @@ Pin 节点规范：
         "purpose": "展开前端导入、图状态和画布渲染的内部实现步骤。",
         "status": "planned",
         "notes": "",
-        "inputs": [{ "id": "context", "name": "Context", "type": "unknown" }],
+        "inputs": [{ "id": "request_spec", "name": "RequestSpec", "type": "request" }],
         "outputs": [{ "id": "structure", "name": "Structure", "type": "graph" }],
         "fileScope": { "allow": ["src/**"], "deny": ["node_modules/**"] },
         "metadata": {}
@@ -462,8 +484,22 @@ Pin 节点规范：
         "purpose": "确认 Claude Code 生成的 JSON 可以被 MindGraph 正确导入和显示。",
         "status": "planned",
         "notes": "",
-        "inputs": [{ "id": "context", "name": "Context", "type": "unknown" }],
-        "outputs": [{ "id": "result", "name": "Result", "type": "unknown" }],
+        "inputs": [{ "id": "structure", "name": "Structure", "type": "graph" }],
+        "outputs": [{ "id": "result", "name": "Result", "type": "response" }],
+        "fileScope": { "allow": [], "deny": [] },
+        "metadata": {}
+      },
+      {
+        "id": "sg_in_request_spec",
+        "type": "interface",
+        "title": "Input · RequestSpec",
+        "parentId": "implementation_structure",
+        "position": { "x": 120, "y": 120 },
+        "purpose": "子图输入：外层传入的图编辑协议设计。",
+        "status": "planned",
+        "notes": "",
+        "inputs": [],
+        "outputs": [{ "id": "request_spec", "name": "RequestSpec", "type": "request" }],
         "fileScope": { "allow": [], "deny": [] },
         "metadata": {}
       },
@@ -472,12 +508,12 @@ Pin 节点规范：
         "type": "task",
         "title": "解析 JSON",
         "parentId": "implementation_structure",
-        "position": { "x": 120, "y": 120 },
+        "position": { "x": 460, "y": 120 },
         "purpose": "读取用户导入的 JSON 并校验基础结构。",
         "status": "planned",
         "notes": "",
-        "inputs": [{ "id": "context", "name": "Context", "type": "unknown" }],
-        "outputs": [{ "id": "result", "name": "Result", "type": "unknown" }],
+        "inputs": [{ "id": "request_spec", "name": "RequestSpec", "type": "request" }],
+        "outputs": [{ "id": "parsed_graph", "name": "ParsedGraph", "type": "graph" }],
         "fileScope": { "allow": ["src/**"], "deny": [] },
         "metadata": {}
       },
@@ -486,13 +522,27 @@ Pin 节点规范：
         "type": "task",
         "title": "渲染画布",
         "parentId": "implementation_structure",
-        "position": { "x": 460, "y": 120 },
+        "position": { "x": 800, "y": 120 },
         "purpose": "把解析后的节点和连线渲染到 React Flow 画布。",
         "status": "planned",
         "notes": "",
-        "inputs": [{ "id": "context", "name": "Context", "type": "unknown" }],
-        "outputs": [{ "id": "result", "name": "Result", "type": "unknown" }],
+        "inputs": [{ "id": "parsed_graph", "name": "ParsedGraph", "type": "graph" }],
+        "outputs": [{ "id": "render_state", "name": "RenderState", "type": "state" }],
         "fileScope": { "allow": ["src/**"], "deny": [] },
+        "metadata": {}
+      },
+      {
+        "id": "sg_out_structure",
+        "type": "interface",
+        "title": "Output · Structure",
+        "parentId": "implementation_structure",
+        "position": { "x": 1140, "y": 120 },
+        "purpose": "子图输出：内部实现结构。",
+        "status": "planned",
+        "notes": "",
+        "inputs": [{ "id": "structure", "name": "Structure", "type": "graph" }],
+        "outputs": [],
+        "fileScope": { "allow": [], "deny": [] },
         "metadata": {}
       }
     ],
@@ -508,26 +558,42 @@ Pin 节点规范：
       {
         "id": "edge_design_to_structure",
         "source": "design_graph_tools",
-        "sourceHandle": "result",
+        "sourceHandle": "request_spec",
         "target": "implementation_structure",
-        "targetHandle": "context",
-        "label": "Result"
+        "targetHandle": "request_spec",
+        "label": "RequestSpec"
       },
       {
         "id": "edge_structure_to_verify",
         "source": "implementation_structure",
         "sourceHandle": "structure",
         "target": "verify_import",
-        "targetHandle": "context",
+        "targetHandle": "structure",
         "label": "Structure"
+      },
+      {
+        "id": "edge_sg_input_to_parse",
+        "source": "sg_in_request_spec",
+        "sourceHandle": "request_spec",
+        "target": "parse_json",
+        "targetHandle": "request_spec",
+        "label": "RequestSpec"
       },
       {
         "id": "edge_parse_to_render",
         "source": "parse_json",
-        "sourceHandle": "result",
+        "sourceHandle": "parsed_graph",
         "target": "render_canvas",
-        "targetHandle": "context",
-        "label": "Result"
+        "targetHandle": "parsed_graph",
+        "label": "ParsedGraph"
+      },
+      {
+        "id": "edge_render_to_sg_output",
+        "source": "render_canvas",
+        "sourceHandle": "render_state",
+        "target": "sg_out_structure",
+        "targetHandle": "structure",
+        "label": "RenderState"
       }
     ]
   }
@@ -548,7 +614,7 @@ Pin 节点规范：
 
 ## 13. 保存位置
 
-默认把生成的 JSON 文件直接写入**项目根目录** `e:\GitHub\MindGraph\`，使用与图主题相关的 snake_case 文件名（例如 `pcg_merge.json`、`mcp_planning.json`）。
+默认把生成的 JSON 文件直接写入当前 MindGraph 项目根目录，使用与图主题相关的 snake_case 文件名（例如 `pcg_merge.json`、`mcp_planning.json`）。
 
 - 用 Write 工具落盘，不要只在聊天里输出 JSON 让用户复制。
 - 不需要询问保存路径，除非用户明确指定其他位置。
@@ -566,7 +632,7 @@ Pin 节点规范：
 
 - **外层**展示**对外接口拓扑和数据流**：
   - 上游数据源用 `external` 节点表示（K 路输入就画 K 个 external 节点）。
-  - 被设计的模块/节点本身用 `subgraph`，对外的端口数量和类型必须**真实反映其接口**（多输入 Pin 就给多个 inputs，输出数据就给 asset 类型 output）。
+  - 被设计的模块/节点本身用 `subgraph`，对外的端口数量和类型必须**真实反映其接口**（调用输入用 `request`，返回值用 `response`，持久化数据用 `record`，结构图用 `graph`）。
   - 下游消费方用 `external` 节点。
   - 连线表示**真实数据流**，端口名贴近真实变量/Pin 名。
 - **内层**（subgraph 子图）展示**类/模块协作**：

@@ -49,14 +49,35 @@ export const LEGACY_NODE_TYPE_MAP: Record<LegacyNodeType, NodeType> = {
 export type NodeStatus = "planned" | "in_progress" | "blocked" | "done" | "cancelled";
 
 export type DataPortType =
-  | "spline"
-  | "point"
-  | "polygon"
-  | "bounds"
+  | "request"
+  | "response"
+  | "event"
+  | "state"
+  | "record"
+  | "config"
+  | "text"
+  | "stream"
+  | "error"
   | "graph"
-  | "debug"
   | "asset"
+  | "debug"
   | "unknown";
+
+export const DATA_PORT_TYPES: DataPortType[] = [
+  "unknown",
+  "request",
+  "response",
+  "event",
+  "state",
+  "record",
+  "config",
+  "text",
+  "stream",
+  "error",
+  "graph",
+  "asset",
+  "debug",
+];
 
 export interface DataPort {
   id: string;

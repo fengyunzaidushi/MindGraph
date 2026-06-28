@@ -1,8 +1,8 @@
-import { NODE_TYPES, type DataPort, type DataPortType, type NodeStatus, type NodeType } from "../types";
+import { DATA_PORT_TYPES, NODE_TYPES, type DataPort, type DataPortType, type NodeStatus, type NodeType } from "../types";
 import { NODE_STATUS_LABEL, useGraphStore } from "../store/graphStore";
 
 const statuses: NodeStatus[] = ["planned", "in_progress", "blocked", "done", "cancelled"];
-const portTypes: DataPortType[] = ["unknown", "graph", "asset", "point", "spline", "polygon", "bounds", "debug"];
+const portTypes: DataPortType[] = DATA_PORT_TYPES;
 
 function splitList(value: string): string[] {
   return value.split(/[\n,]/).map((item) => item.trim()).filter(Boolean);
@@ -86,7 +86,7 @@ export default function Inspector() {
           value={formatPorts(node.inputs)}
           onChange={(e) => updateNode(node.id, { inputs: parsePorts(e.target.value, "input") })}
         />
-        <span className="field-hint">每行一个端口：名称:类型，例如 Context:unknown、Mesh:asset、Graph:graph</span>
+        <span className="field-hint">每行一个端口：名称:类型，例如 Request:request、JobProgress:state、SummaryRecords:record</span>
       </label>
       <label>
         Outputs
@@ -95,7 +95,7 @@ export default function Inspector() {
           value={formatPorts(node.outputs)}
           onChange={(e) => updateNode(node.id, { outputs: parsePorts(e.target.value, "output") })}
         />
-        <span className="field-hint">类型支持：unknown、graph、asset、point、spline、polygon、bounds、debug</span>
+        <span className="field-hint">类型支持：unknown、request、response、event、state、record、config、text、stream、error、graph、asset、debug</span>
       </label>
       <div className="inspector-actions">
         <button className="danger" onClick={() => removeNode(node.id)}>删除节点</button>

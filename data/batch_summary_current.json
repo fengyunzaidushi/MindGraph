@@ -1,0 +1,1283 @@
+{
+  "version": "0.1.0",
+  "name": "PromptLib 当前批量摘要实现",
+  "updatedAt": "2026-06-28T13:43:50.226Z",
+  "graph": {
+    "nodes": [
+      {
+        "id": "summary_source_catalog",
+        "type": "data",
+        "title": "摘要来源目录",
+        "position": {
+          "x": 120,
+          "y": 120
+        },
+        "purpose": "提供章节正文、一级摘要、二级摘要三类可选来源，供批量摘要面板按层级读取。",
+        "status": "done",
+        "notes": "level=1 取每章最新一级摘要；level=2/3 取 chapter_summary_groups。",
+        "inputs": [
+          {
+            "id": "context",
+            "name": "Work",
+            "type": "record"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "source_catalog",
+            "name": "SourceCatalog",
+            "type": "record"
+          }
+        ],
+        "fileScope": {
+          "allow": [
+            "app/api/works/[id]/summary-sources/route.ts",
+            "app/works/[workId]/editor/components/SummaryList.tsx"
+          ],
+          "deny": []
+        },
+        "metadata": {
+          "levels": [
+            1,
+            2,
+            3
+          ]
+        }
+      },
+      {
+        "id": "batch_summary_panel_ui",
+        "type": "module",
+        "title": "BatchSummaryPanel",
+        "position": {
+          "x": 460,
+          "y": 120
+        },
+        "purpose": "让用户选择来源层级、章节或摘要来源、提示词、模型、聚合数量、instructions 和补充要求，然后创建批量摘要 job。",
+        "status": "done",
+        "notes": "sourceLevel=0/1/2 分别生成一级、二级、三级摘要；提示词默认加载 type=24 的热门提示词。",
+        "inputs": [
+          {
+            "id": "source_catalog",
+            "name": "SourceCatalog",
+            "type": "record"
+          },
+          {
+            "id": "prompt_config",
+            "name": "PromptConfig",
+            "type": "config"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "selection_request",
+            "name": "SelectionRequest",
+            "type": "request"
+          }
+        ],
+        "fileScope": {
+          "allow": [
+            "app/works/[workId]/editor/components/GeneratorPanel/BatchSummaryPanel.tsx",
+            "app/works/[workId]/editor/components/PromptMarketModal.tsx"
+          ],
+          "deny": []
+        },
+        "metadata": {
+          "defaultFanout": 10,
+          "fanoutRange": [
+            2,
+            20
+          ],
+          "defaultConcurrency": 10
+        }
+      },
+      {
+        "id": "prompt_market_selector",
+        "type": "module",
+        "title": "批量摘要提示词选择",
+        "position": {
+          "x": 120,
+          "y": 290
+        },
+        "purpose": "通过 PromptMarketModal 选择 batch-summary 分类提示词，并把 promptId 传给批量任务 API。",
+        "status": "done",
+        "notes": "categoryId=batch-summary；默认请求 /api/prompts?filter=hot&limit=1&type=24。",
+        "inputs": [
+          {
+            "id": "context",
+            "name": "PromptMarket",
+            "type": "record"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "prompt_config",
+            "name": "PromptConfig",
+            "type": "config"
+          }
+        ],
+        "fileScope": {
+          "allow": [
+            "app/works/[workId]/editor/components/GeneratorPanel/BatchSummaryPanel.tsx",
+            "app/types.ts"
+          ],
+          "deny": []
+        },
+        "metadata": {
+          "promptType": 24,
+          "categoryId": "batch-summary"
+        }
+      },
+      {
+        "id": "azure_openai_service",
+        "type": "external",
+        "title": "Azure OpenAI",
+        "position": {
+          "x": 460,
+          "y": 460
+        },
+        "purpose": "批量任务后台处理时调用 AI 生成单章摘要或分组摘要。",
+        "status": "done",
+        "notes": "内容安全拦截会被记录为 skipped 并继续处理后续来源；非内容过滤错误会使 job failed。",
+        "inputs": [
+          {
+            "id": "prompt",
+            "name": "Prompt",
+            "type": "text"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "ai_completion_access",
+            "name": "AICompletionAccess",
+            "type": "request"
+          }
+        ],
+        "fileScope": {
+          "allow": [
+            "app/lib/ai-call.ts",
+            "app/lib/ai-models.ts",
+            "app/api/works/[id]/batch-summaries/route.ts"
+          ],
+          "deny": []
+        },
+        "metadata": {
+          "contentFilterHandling": "skip_source_and_continue"
+        }
+      },
+      {
+        "id": "batch_summary_runtime",
+        "type": "subgraph",
+        "title": "批量摘要任务运行时",
+        "position": {
+          "x": 800,
+          "y": 220
+        },
+        "purpose": "创建 batch_summary_jobs，按来源层级后台生成摘要，写入一级摘要或二/三级摘要组，并暴露进度查询与停止接口。",
+        "status": "done",
+        "notes": "这是批量摘要闭环的核心：POST 创建后立即后台处理，GET 轮询，PATCH stop。",
+        "inputs": [
+          {
+            "id": "selection_request",
+            "name": "SelectionRequest",
+            "type": "request"
+          },
+          {
+            "id": "source_catalog",
+            "name": "SourceCatalog",
+            "type": "record"
+          },
+          {
+            "id": "prompt_config",
+            "name": "PromptConfig",
+            "type": "config"
+          },
+          {
+            "id": "ai_completion_access",
+            "name": "AICompletionAccess",
+            "type": "request"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "job_progress",
+            "name": "JobProgress",
+            "type": "state"
+          },
+          {
+            "id": "summary_records",
+            "name": "SummaryRecords",
+            "type": "record"
+          },
+          {
+            "id": "refresh_event",
+            "name": "RefreshEvent",
+            "type": "event"
+          }
+        ],
+        "fileScope": {
+          "allow": [
+            "app/api/works/[id]/batch-summaries/route.ts",
+            "app/api/works/[id]/batch-summaries/[jobId]/route.ts",
+            "lib/db/schema.ts"
+          ],
+          "deny": []
+        },
+        "metadata": {
+          "statusMap": {
+            "0": "pending",
+            "1": "running",
+            "2": "done",
+            "3": "failed",
+            "4": "stopped"
+          }
+        }
+      },
+      {
+        "id": "progress_dock_and_modal",
+        "type": "module",
+        "title": "进度 Dock 与 Modal",
+        "position": {
+          "x": 1140,
+          "y": 120
+        },
+        "purpose": "展示批量摘要任务进度，关闭弹窗或切换生成器 tab 后仍保留可重新打开的进度入口。",
+        "status": "done",
+        "notes": "GeneratorPanel 持有 activeBatchSummaryJobId 与 BatchJobData；dock 和 modal 共享同一份 job 数据。",
+        "inputs": [
+          {
+            "id": "job_progress",
+            "name": "JobProgress",
+            "type": "state"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "progress_view",
+            "name": "ProgressView",
+            "type": "state"
+          }
+        ],
+        "fileScope": {
+          "allow": [
+            "app/works/[workId]/editor/components/GeneratorPanel/index.tsx",
+            "app/works/[workId]/editor/components/GeneratorPanel/BatchSummaryProgressDock.tsx",
+            "app/works/[workId]/editor/components/GeneratorPanel/BatchSummaryProgressModal.tsx"
+          ],
+          "deny": []
+        },
+        "metadata": {
+          "pollIntervalMs": 2000
+        }
+      },
+      {
+        "id": "persisted_summary_tables",
+        "type": "data",
+        "title": "摘要持久化表",
+        "position": {
+          "x": 1140,
+          "y": 290
+        },
+        "purpose": "保存生成后的一级摘要和分层摘要组，并保留 job 与来源追踪信息。",
+        "status": "done",
+        "notes": "一级摘要写入 chapter_summaries；二/三级摘要写入 chapter_summary_groups；任务状态写入 batch_summary_jobs。",
+        "inputs": [
+          {
+            "id": "summary_records",
+            "name": "SummaryRecords",
+            "type": "record"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "summary_store",
+            "name": "SummaryStore",
+            "type": "record"
+          }
+        ],
+        "fileScope": {
+          "allow": [
+            "lib/db/schema.ts"
+          ],
+          "deny": []
+        },
+        "metadata": {
+          "tables": [
+            "batch_summary_jobs",
+            "chapter_summaries",
+            "chapter_summary_groups"
+          ]
+        }
+      },
+      {
+        "id": "summary_list_refresh",
+        "type": "module",
+        "title": "左侧摘要刷新",
+        "position": {
+          "x": 1480,
+          "y": 220
+        },
+        "purpose": "任务进入 done、failed、stopped 后接收 summaries:refresh，局部刷新已加载摘要页或分组摘要列表。",
+        "status": "done",
+        "notes": "GeneratorPanel 同时调用 refreshStructure()，让章节结构元数据与摘要模块保持同步。",
+        "inputs": [
+          {
+            "id": "summary_store",
+            "name": "SummaryStore",
+            "type": "record"
+          },
+          {
+            "id": "refresh_event",
+            "name": "RefreshEvent",
+            "type": "event"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "refreshed_summary_ui",
+            "name": "RefreshedSummaryUI",
+            "type": "state"
+          }
+        ],
+        "fileScope": {
+          "allow": [
+            "app/works/[workId]/editor/components/SummaryList.tsx",
+            "app/works/[workId]/editor/components/GeneratorPanel/index.tsx",
+            "app/works/[workId]/editor/context/EditorContext.tsx"
+          ],
+          "deny": []
+        },
+        "metadata": {
+          "eventName": "summaries:refresh",
+          "terminalStatuses": [
+            2,
+            3,
+            4
+          ]
+        }
+      },
+      {
+        "id": "sg_in_selection_request",
+        "type": "interface",
+        "title": "Input · SelectionRequest",
+        "parentId": "batch_summary_runtime",
+        "position": {
+          "x": 120,
+          "y": 120
+        },
+        "purpose": "子图输入：用户在 BatchSummaryPanel 里组装的创建任务请求。",
+        "status": "done",
+        "notes": "",
+        "inputs": [],
+        "outputs": [
+          {
+            "id": "selection_request",
+            "name": "SelectionRequest",
+            "type": "request"
+          }
+        ],
+        "fileScope": {
+          "allow": [],
+          "deny": []
+        },
+        "metadata": {}
+      },
+      {
+        "id": "sg_in_source_catalog",
+        "type": "interface",
+        "title": "Input · SourceCatalog",
+        "parentId": "batch_summary_runtime",
+        "position": {
+          "x": 120,
+          "y": 250
+        },
+        "purpose": "子图输入：章节、一级摘要、二级摘要的来源集合。",
+        "status": "done",
+        "notes": "",
+        "inputs": [],
+        "outputs": [
+          {
+            "id": "source_catalog",
+            "name": "SourceCatalog",
+            "type": "record"
+          }
+        ],
+        "fileScope": {
+          "allow": [],
+          "deny": []
+        },
+        "metadata": {}
+      },
+      {
+        "id": "sg_in_prompt_config",
+        "type": "interface",
+        "title": "Input · PromptConfig",
+        "parentId": "batch_summary_runtime",
+        "position": {
+          "x": 120,
+          "y": 380
+        },
+        "purpose": "子图输入：promptId、instructions、extraReq 与模型配置。",
+        "status": "done",
+        "notes": "",
+        "inputs": [],
+        "outputs": [
+          {
+            "id": "prompt_config",
+            "name": "PromptConfig",
+            "type": "config"
+          }
+        ],
+        "fileScope": {
+          "allow": [],
+          "deny": []
+        },
+        "metadata": {}
+      },
+      {
+        "id": "sg_in_ai_completion_access",
+        "type": "interface",
+        "title": "Input · AICompletionAccess",
+        "parentId": "batch_summary_runtime",
+        "position": {
+          "x": 120,
+          "y": 510
+        },
+        "purpose": "子图输入：后台处理可调用的 AI completion 能力。",
+        "status": "done",
+        "notes": "",
+        "inputs": [],
+        "outputs": [
+          {
+            "id": "ai_completion_access",
+            "name": "AICompletionAccess",
+            "type": "request"
+          }
+        ],
+        "fileScope": {
+          "allow": [],
+          "deny": []
+        },
+        "metadata": {}
+      },
+      {
+        "id": "post_batch_summaries_route",
+        "type": "interface",
+        "title": "POST /batch-summaries",
+        "parentId": "batch_summary_runtime",
+        "position": {
+          "x": 460,
+          "y": 120
+        },
+        "purpose": "校验作品与来源，规范化 sourceLevel、hierarchyFanout、concurrency，创建 running 状态的 job。",
+        "status": "done",
+        "notes": "响应 201 { jobId }，后台 processBatchJob 异步继续执行。",
+        "inputs": [
+          {
+            "id": "selection_request",
+            "name": "SelectionRequest",
+            "type": "request"
+          },
+          {
+            "id": "source_catalog",
+            "name": "SourceCatalog",
+            "type": "record"
+          },
+          {
+            "id": "prompt_config",
+            "name": "PromptConfig",
+            "type": "config"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "job_record",
+            "name": "JobRecord",
+            "type": "record"
+          }
+        ],
+        "fileScope": {
+          "allow": [
+            "app/api/works/[id]/batch-summaries/route.ts"
+          ],
+          "deny": []
+        },
+        "metadata": {
+          "response": "{ jobId }"
+        }
+      },
+      {
+        "id": "ordered_source_resolver",
+        "type": "module",
+        "title": "来源顺序解析",
+        "parentId": "batch_summary_runtime",
+        "position": {
+          "x": 460,
+          "y": 290
+        },
+        "purpose": "按作品内章节、卷、摘要组顺序重新排序所选来源，避免前端勾选顺序影响分层摘要结果。",
+        "status": "done",
+        "notes": "sourceLevel=0 走 chapters；sourceLevel=1 走 chapter_summaries；sourceLevel=2 走 level=2 的 chapter_summary_groups。",
+        "inputs": [
+          {
+            "id": "selection_request",
+            "name": "SelectionRequest",
+            "type": "request"
+          },
+          {
+            "id": "source_catalog",
+            "name": "SourceCatalog",
+            "type": "record"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "ordered_sources",
+            "name": "OrderedSources",
+            "type": "record"
+          }
+        ],
+        "fileScope": {
+          "allow": [
+            "app/api/works/[id]/batch-summaries/route.ts"
+          ],
+          "deny": []
+        },
+        "metadata": {
+          "function": "resolveOrderedSourceIds"
+        }
+      },
+      {
+        "id": "batch_summary_job_data",
+        "type": "data",
+        "title": "batch_summary_jobs",
+        "parentId": "batch_summary_runtime",
+        "position": {
+          "x": 800,
+          "y": 120
+        },
+        "purpose": "记录批量任务状态、进度、来源 ID、提示词、模型、层级、fanout、phase 与错误信息。",
+        "status": "done",
+        "notes": "创建时直接进入 running(1)，终态为 done(2)、failed(3)、stopped(4)。",
+        "inputs": [
+          {
+            "id": "job_record",
+            "name": "JobRecord",
+            "type": "record"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "job_state",
+            "name": "JobState",
+            "type": "state"
+          }
+        ],
+        "fileScope": {
+          "allow": [
+            "lib/db/schema.ts"
+          ],
+          "deny": []
+        },
+        "metadata": {
+          "table": "batch_summary_jobs"
+        }
+      },
+      {
+        "id": "background_processor",
+        "type": "module",
+        "title": "processBatchJob",
+        "parentId": "batch_summary_runtime",
+        "position": {
+          "x": 800,
+          "y": 290
+        },
+        "purpose": "根据 sourceLevel 分派到一级摘要、一级到二级聚合、二级到三级聚合三条处理路径。",
+        "status": "done",
+        "notes": "读取 extraReq 中保存的 text、instructions、concurrency；处理完成后写 done 与 phase=done。",
+        "inputs": [
+          {
+            "id": "job_state",
+            "name": "JobState",
+            "type": "state"
+          },
+          {
+            "id": "ordered_sources",
+            "name": "OrderedSources",
+            "type": "record"
+          },
+          {
+            "id": "ai_completion_access",
+            "name": "AICompletionAccess",
+            "type": "request"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "level_one_work",
+            "name": "LevelOneWork",
+            "type": "request"
+          },
+          {
+            "id": "group_work",
+            "name": "GroupWork",
+            "type": "request"
+          },
+          {
+            "id": "progress_patch",
+            "name": "ProgressPatch",
+            "type": "state"
+          }
+        ],
+        "fileScope": {
+          "allow": [
+            "app/api/works/[id]/batch-summaries/route.ts"
+          ],
+          "deny": []
+        },
+        "metadata": {
+          "function": "processBatchJob"
+        }
+      },
+      {
+        "id": "level_one_summary_worker",
+        "type": "module",
+        "title": "一级摘要生成器",
+        "parentId": "batch_summary_runtime",
+        "position": {
+          "x": 1140,
+          "y": 200
+        },
+        "purpose": "从章节正文并发生成单章摘要，成功项写入 chapter_summaries。",
+        "status": "done",
+        "notes": "空正文会跳过；内容过滤会记录 issue；其他错误会中断任务并进入 failed。",
+        "inputs": [
+          {
+            "id": "level_one_work",
+            "name": "LevelOneWork",
+            "type": "request"
+          },
+          {
+            "id": "ai_completion_access",
+            "name": "AICompletionAccess",
+            "type": "request"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "level_one_records",
+            "name": "LevelOneRecords",
+            "type": "record"
+          },
+          {
+            "id": "progress_patch",
+            "name": "ProgressPatch",
+            "type": "state"
+          }
+        ],
+        "fileScope": {
+          "allow": [
+            "app/api/works/[id]/batch-summaries/route.ts"
+          ],
+          "deny": []
+        },
+        "metadata": {
+          "targetTable": "chapter_summaries"
+        }
+      },
+      {
+        "id": "group_summary_worker",
+        "type": "module",
+        "title": "二/三级摘要聚合器",
+        "parentId": "batch_summary_runtime",
+        "position": {
+          "x": 1140,
+          "y": 380
+        },
+        "purpose": "把一级摘要或二级摘要按 hierarchyFanout 分组，生成更高一级摘要组。",
+        "status": "done",
+        "notes": "写入 sourceChapterIds、sourceSummaryIds、sourceGroupIds，保留上游可追踪链路。",
+        "inputs": [
+          {
+            "id": "group_work",
+            "name": "GroupWork",
+            "type": "request"
+          },
+          {
+            "id": "ai_completion_access",
+            "name": "AICompletionAccess",
+            "type": "request"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "group_records",
+            "name": "GroupRecords",
+            "type": "record"
+          },
+          {
+            "id": "progress_patch",
+            "name": "ProgressPatch",
+            "type": "state"
+          }
+        ],
+        "fileScope": {
+          "allow": [
+            "app/api/works/[id]/batch-summaries/route.ts"
+          ],
+          "deny": []
+        },
+        "metadata": {
+          "targetTable": "chapter_summary_groups"
+        }
+      },
+      {
+        "id": "progress_query_stop_route",
+        "type": "interface",
+        "title": "GET/PATCH jobId",
+        "parentId": "batch_summary_runtime",
+        "position": {
+          "x": 1140,
+          "y": 560
+        },
+        "purpose": "GET 返回任务进度、phase、issues、chapterResults；PATCH action=stop 把任务置为 stopped。",
+        "status": "done",
+        "notes": "chapterResults 会把 skipped issue 映射成可展示状态。",
+        "inputs": [
+          {
+            "id": "job_state",
+            "name": "JobState",
+            "type": "state"
+          },
+          {
+            "id": "progress_patch",
+            "name": "ProgressPatch",
+            "type": "state"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "job_progress",
+            "name": "JobProgress",
+            "type": "state"
+          }
+        ],
+        "fileScope": {
+          "allow": [
+            "app/api/works/[id]/batch-summaries/[jobId]/route.ts"
+          ],
+          "deny": []
+        },
+        "metadata": {
+          "methods": [
+            "GET",
+            "PATCH"
+          ]
+        }
+      },
+      {
+        "id": "summary_record_merger",
+        "type": "data",
+        "title": "摘要记录输出",
+        "parentId": "batch_summary_runtime",
+        "position": {
+          "x": 1480,
+          "y": 290
+        },
+        "purpose": "汇总一级摘要记录和二/三级摘要组记录，作为外层摘要持久化与左侧摘要刷新来源。",
+        "status": "done",
+        "notes": "",
+        "inputs": [
+          {
+            "id": "level_one_records",
+            "name": "LevelOneRecords",
+            "type": "record"
+          },
+          {
+            "id": "group_records",
+            "name": "GroupRecords",
+            "type": "record"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "summary_records",
+            "name": "SummaryRecords",
+            "type": "record"
+          }
+        ],
+        "fileScope": {
+          "allow": [
+            "lib/db/schema.ts",
+            "app/api/works/[id]/summary-sources/route.ts"
+          ],
+          "deny": []
+        },
+        "metadata": {}
+      },
+      {
+        "id": "terminal_refresh_emitter",
+        "type": "module",
+        "title": "终态刷新事件",
+        "parentId": "batch_summary_runtime",
+        "position": {
+          "x": 1480,
+          "y": 470
+        },
+        "purpose": "GeneratorPanel 发现 job 到达终态后发出 summaries:refresh，并刷新编辑器结构。",
+        "status": "done",
+        "notes": "事件 detail 包含 workId、jobId、status、targetLevel。",
+        "inputs": [
+          {
+            "id": "job_progress",
+            "name": "JobProgress",
+            "type": "state"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "refresh_event",
+            "name": "RefreshEvent",
+            "type": "event"
+          }
+        ],
+        "fileScope": {
+          "allow": [
+            "app/works/[workId]/editor/components/GeneratorPanel/index.tsx"
+          ],
+          "deny": []
+        },
+        "metadata": {
+          "terminalStatuses": [
+            2,
+            3,
+            4
+          ]
+        }
+      },
+      {
+        "id": "sg_out_job_progress",
+        "type": "interface",
+        "title": "Output · JobProgress",
+        "parentId": "batch_summary_runtime",
+        "position": {
+          "x": 1820,
+          "y": 160
+        },
+        "purpose": "子图输出：供 dock 和 modal 展示的任务进度。",
+        "status": "done",
+        "notes": "",
+        "inputs": [
+          {
+            "id": "job_progress",
+            "name": "JobProgress",
+            "type": "state"
+          }
+        ],
+        "outputs": [],
+        "fileScope": {
+          "allow": [],
+          "deny": []
+        },
+        "metadata": {}
+      },
+      {
+        "id": "sg_out_summary_records",
+        "type": "interface",
+        "title": "Output · SummaryRecords",
+        "parentId": "batch_summary_runtime",
+        "position": {
+          "x": 1820,
+          "y": 300
+        },
+        "purpose": "子图输出：生成后的一级摘要或分组摘要记录。",
+        "status": "done",
+        "notes": "",
+        "inputs": [
+          {
+            "id": "summary_records",
+            "name": "SummaryRecords",
+            "type": "record"
+          }
+        ],
+        "outputs": [],
+        "fileScope": {
+          "allow": [],
+          "deny": []
+        },
+        "metadata": {}
+      },
+      {
+        "id": "sg_out_refresh_event",
+        "type": "interface",
+        "title": "Output · RefreshEvent",
+        "parentId": "batch_summary_runtime",
+        "position": {
+          "x": 1820,
+          "y": 440
+        },
+        "purpose": "子图输出：任务终态后通知左侧摘要模块局部刷新。",
+        "status": "done",
+        "notes": "",
+        "inputs": [
+          {
+            "id": "refresh_event",
+            "name": "RefreshEvent",
+            "type": "event"
+          }
+        ],
+        "outputs": [],
+        "fileScope": {
+          "allow": [],
+          "deny": []
+        },
+        "metadata": {}
+      },
+      {
+        "id": "mindgraph_import_normalizer",
+        "type": "module",
+        "title": "MindGraph 导入与端口规范化",
+        "position": {
+          "x": 120,
+          "y": 640
+        },
+        "purpose": "导入 JSON 时标准化节点、端口、旧类型和默认值，让业务图能稳定进入 MindGraph。",
+        "status": "in_progress",
+        "notes": "对应 res.md 的 MindGraph 自身适配节点，不属于 pull-novels 批量摘要业务闭环。",
+        "inputs": [
+          {
+            "id": "imported_graph",
+            "name": "ImportedGraph",
+            "type": "graph"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "normalized_graph",
+            "name": "NormalizedGraph",
+            "type": "graph"
+          }
+        ],
+        "fileScope": {
+          "allow": [
+            "src/store/graphStore.ts",
+            "src/types.ts"
+          ],
+          "deny": []
+        },
+        "metadata": {
+          "adaptation": "port_type_normalization"
+        }
+      },
+      {
+        "id": "mindgraph_port_type_editor",
+        "type": "module",
+        "title": "端口类型编辑体验",
+        "position": {
+          "x": 460,
+          "y": 640
+        },
+        "purpose": "在 Inspector 与 Canvas 中展示软件系统端口类型、颜色和编辑提示。",
+        "status": "in_progress",
+        "notes": "让导入后的软件系统图可以直接编辑 request/response/event/state/record 等端口语义。",
+        "inputs": [
+          {
+            "id": "node_ports",
+            "name": "NodePorts",
+            "type": "state"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "typed_port_view",
+            "name": "TypedPortView",
+            "type": "state"
+          }
+        ],
+        "fileScope": {
+          "allow": [
+            "src/components/Inspector.tsx",
+            "src/components/Canvas.tsx"
+          ],
+          "deny": []
+        },
+        "metadata": {
+          "adaptation": "software_data_port_ui"
+        }
+      }
+    ],
+    "links": [
+      {
+        "id": "edge_sources_to_panel",
+        "source": "summary_source_catalog",
+        "sourceHandle": "source_catalog",
+        "target": "batch_summary_panel_ui",
+        "targetHandle": "source_catalog",
+        "label": "SourceCatalog"
+      },
+      {
+        "id": "edge_prompt_to_panel",
+        "source": "prompt_market_selector",
+        "sourceHandle": "prompt_config",
+        "target": "batch_summary_panel_ui",
+        "targetHandle": "prompt_config",
+        "label": "PromptConfig"
+      },
+      {
+        "id": "edge_panel_to_runtime",
+        "source": "batch_summary_panel_ui",
+        "sourceHandle": "selection_request",
+        "target": "batch_summary_runtime",
+        "targetHandle": "selection_request",
+        "label": "SelectionRequest"
+      },
+      {
+        "id": "edge_sources_to_runtime",
+        "source": "summary_source_catalog",
+        "sourceHandle": "source_catalog",
+        "target": "batch_summary_runtime",
+        "targetHandle": "source_catalog",
+        "label": "SourceCatalog"
+      },
+      {
+        "id": "edge_prompt_to_runtime",
+        "source": "prompt_market_selector",
+        "sourceHandle": "prompt_config",
+        "target": "batch_summary_runtime",
+        "targetHandle": "prompt_config",
+        "label": "PromptConfig"
+      },
+      {
+        "id": "edge_ai_to_runtime",
+        "source": "azure_openai_service",
+        "sourceHandle": "ai_completion_access",
+        "target": "batch_summary_runtime",
+        "targetHandle": "ai_completion_access",
+        "label": "AICompletionAccess"
+      },
+      {
+        "id": "edge_runtime_to_progress_ui",
+        "source": "batch_summary_runtime",
+        "sourceHandle": "job_progress",
+        "target": "progress_dock_and_modal",
+        "targetHandle": "job_progress",
+        "label": "JobProgress"
+      },
+      {
+        "id": "edge_runtime_to_summary_tables",
+        "source": "batch_summary_runtime",
+        "sourceHandle": "summary_records",
+        "target": "persisted_summary_tables",
+        "targetHandle": "summary_records",
+        "label": "SummaryRecords"
+      },
+      {
+        "id": "edge_tables_to_summary_list",
+        "source": "persisted_summary_tables",
+        "sourceHandle": "summary_store",
+        "target": "summary_list_refresh",
+        "targetHandle": "summary_store",
+        "label": "SummaryStore"
+      },
+      {
+        "id": "edge_runtime_refresh_to_summary_list",
+        "source": "batch_summary_runtime",
+        "sourceHandle": "refresh_event",
+        "target": "summary_list_refresh",
+        "targetHandle": "refresh_event",
+        "label": "RefreshEvent"
+      },
+      {
+        "id": "edge_sg_selection_to_post",
+        "source": "sg_in_selection_request",
+        "sourceHandle": "selection_request",
+        "target": "post_batch_summaries_route",
+        "targetHandle": "selection_request",
+        "label": "SelectionRequest"
+      },
+      {
+        "id": "edge_sg_sources_to_post",
+        "source": "sg_in_source_catalog",
+        "sourceHandle": "source_catalog",
+        "target": "post_batch_summaries_route",
+        "targetHandle": "source_catalog",
+        "label": "SourceCatalog"
+      },
+      {
+        "id": "edge_sg_prompt_to_post",
+        "source": "sg_in_prompt_config",
+        "sourceHandle": "prompt_config",
+        "target": "post_batch_summaries_route",
+        "targetHandle": "prompt_config",
+        "label": "PromptConfig"
+      },
+      {
+        "id": "edge_sg_selection_to_resolver",
+        "source": "sg_in_selection_request",
+        "sourceHandle": "selection_request",
+        "target": "ordered_source_resolver",
+        "targetHandle": "selection_request",
+        "label": "SelectionRequest"
+      },
+      {
+        "id": "edge_sg_sources_to_resolver",
+        "source": "sg_in_source_catalog",
+        "sourceHandle": "source_catalog",
+        "target": "ordered_source_resolver",
+        "targetHandle": "source_catalog",
+        "label": "SourceCatalog"
+      },
+      {
+        "id": "edge_post_to_job_data",
+        "source": "post_batch_summaries_route",
+        "sourceHandle": "job_record",
+        "target": "batch_summary_job_data",
+        "targetHandle": "job_record",
+        "label": "JobRecord"
+      },
+      {
+        "id": "edge_job_data_to_processor",
+        "source": "batch_summary_job_data",
+        "sourceHandle": "job_state",
+        "target": "background_processor",
+        "targetHandle": "job_state",
+        "label": "JobState"
+      },
+      {
+        "id": "edge_resolver_to_processor",
+        "source": "ordered_source_resolver",
+        "sourceHandle": "ordered_sources",
+        "target": "background_processor",
+        "targetHandle": "ordered_sources",
+        "label": "OrderedSources"
+      },
+      {
+        "id": "edge_ai_to_processor",
+        "source": "sg_in_ai_completion_access",
+        "sourceHandle": "ai_completion_access",
+        "target": "background_processor",
+        "targetHandle": "ai_completion_access",
+        "label": "AICompletionAccess"
+      },
+      {
+        "id": "edge_processor_to_level_one",
+        "source": "background_processor",
+        "sourceHandle": "level_one_work",
+        "target": "level_one_summary_worker",
+        "targetHandle": "level_one_work",
+        "label": "LevelOneWork"
+      },
+      {
+        "id": "edge_ai_to_level_one",
+        "source": "sg_in_ai_completion_access",
+        "sourceHandle": "ai_completion_access",
+        "target": "level_one_summary_worker",
+        "targetHandle": "ai_completion_access",
+        "label": "AICompletionAccess"
+      },
+      {
+        "id": "edge_processor_to_group",
+        "source": "background_processor",
+        "sourceHandle": "group_work",
+        "target": "group_summary_worker",
+        "targetHandle": "group_work",
+        "label": "GroupWork"
+      },
+      {
+        "id": "edge_ai_to_group",
+        "source": "sg_in_ai_completion_access",
+        "sourceHandle": "ai_completion_access",
+        "target": "group_summary_worker",
+        "targetHandle": "ai_completion_access",
+        "label": "AICompletionAccess"
+      },
+      {
+        "id": "edge_job_data_to_progress_route",
+        "source": "batch_summary_job_data",
+        "sourceHandle": "job_state",
+        "target": "progress_query_stop_route",
+        "targetHandle": "job_state",
+        "label": "JobState"
+      },
+      {
+        "id": "edge_processor_progress_to_route",
+        "source": "background_processor",
+        "sourceHandle": "progress_patch",
+        "target": "progress_query_stop_route",
+        "targetHandle": "progress_patch",
+        "label": "ProgressPatch"
+      },
+      {
+        "id": "edge_level_one_progress_to_route",
+        "source": "level_one_summary_worker",
+        "sourceHandle": "progress_patch",
+        "target": "progress_query_stop_route",
+        "targetHandle": "progress_patch",
+        "label": "ProgressPatch"
+      },
+      {
+        "id": "edge_group_progress_to_route",
+        "source": "group_summary_worker",
+        "sourceHandle": "progress_patch",
+        "target": "progress_query_stop_route",
+        "targetHandle": "progress_patch",
+        "label": "ProgressPatch"
+      },
+      {
+        "id": "edge_level_one_records_to_merger",
+        "source": "level_one_summary_worker",
+        "sourceHandle": "level_one_records",
+        "target": "summary_record_merger",
+        "targetHandle": "level_one_records",
+        "label": "LevelOneRecords"
+      },
+      {
+        "id": "edge_group_records_to_merger",
+        "source": "group_summary_worker",
+        "sourceHandle": "group_records",
+        "target": "summary_record_merger",
+        "targetHandle": "group_records",
+        "label": "GroupRecords"
+      },
+      {
+        "id": "edge_progress_to_refresh_emitter",
+        "source": "progress_query_stop_route",
+        "sourceHandle": "job_progress",
+        "target": "terminal_refresh_emitter",
+        "targetHandle": "job_progress",
+        "label": "JobProgress"
+      },
+      {
+        "id": "edge_progress_to_output",
+        "source": "progress_query_stop_route",
+        "sourceHandle": "job_progress",
+        "target": "sg_out_job_progress",
+        "targetHandle": "job_progress",
+        "label": "JobProgress"
+      },
+      {
+        "id": "edge_records_to_output",
+        "source": "summary_record_merger",
+        "sourceHandle": "summary_records",
+        "target": "sg_out_summary_records",
+        "targetHandle": "summary_records",
+        "label": "SummaryRecords"
+      },
+      {
+        "id": "edge_refresh_to_output",
+        "source": "terminal_refresh_emitter",
+        "sourceHandle": "refresh_event",
+        "target": "sg_out_refresh_event",
+        "targetHandle": "refresh_event",
+        "label": "RefreshEvent"
+      },
+      {
+        "id": "edge_import_normalizer_to_port_editor",
+        "source": "mindgraph_import_normalizer",
+        "sourceHandle": "normalized_graph",
+        "target": "mindgraph_port_type_editor",
+        "targetHandle": "node_ports",
+        "label": "NormalizedGraph"
+      }
+    ]
+  }
+}
